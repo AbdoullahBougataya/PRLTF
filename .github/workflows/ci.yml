@@ -22,7 +22,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      # setup-uv no longer publishes floating major tags (v8+), so it is pinned to a release commit.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
       # Only the dev group (ruff, pytest) is needed: no torch/MuJoCo download.
       - name: Ruff check
         run: uv run --locked --only-dev ruff check --output-format=github .
@@ -35,7 +36,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10  # Python version comes from .python-version
+      # Python version comes from .python-version.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
       - name: Install dependencies
         run: uv sync --locked
       - name: Run tests
