@@ -320,3 +320,7 @@ Docker build with a short training smoke test on every push to `main` and every 
 TensorBoard, evaluation video recording, a TorchRL adapter, multi-agent envs (PettingZoo),
 parallel Hydra launchers (e.g. `hydra-joblib-launcher`) and replay-buffer checkpointing. Each fits
 behind the existing interfaces without changing them.
+
+## License
+
+[MIT](LICENSE) © 2026 AbdoullahBougataya

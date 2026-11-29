@@ -3,6 +3,8 @@ name = "prltf"
 version = "0.1.0"
 description = "Boilerplate framework for quickly testing RL algorithms on Gymnasium/MuJoCo environments."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "gymnasium[mujoco]>=1.2",
