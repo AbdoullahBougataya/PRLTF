@@ -15,6 +15,62 @@ uv run prltf-tune agent=sb3_sac env=hopper tune.n_trials=30
 Stack: Gymnasium + MuJoCo envs, Stable-Baselines3 + PyTorch agents, Hydra configs validated by
 Pydantic, Optuna tuning, MLflow / W&B tracking. Python 3.12, managed with `uv`.
 
+**Documentation:** [docs/](docs/index.md) has tutorials, how-to guides, reference and explanation.
+
+---
+
+## Quick start
+
+**You need** Linux or macOS, Git, and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+uv fetches Python 3.12 by itself, and no GPU is required.
+
+**1. Install**
+
+```bash
+git clone https://github.com/AbdoullahBougataya/PRLTF.git
+cd PRLTF
+uv sync
+```
+
+**2. Check that everything works** (about 30 s)
+
+```bash
+uv run pytest -q
+```
+
+**3. Train your first agent.** This runs the built-in PyTorch SAC on the custom PointReach env,
+which takes about 4 minutes on a laptop CPU:
+
+```bash
+uv run prltf-train agent=torch_sac env=point_reach total_timesteps=20000
+```
+
+An evaluation line is printed every 10k steps. The mean return should climb from about −100
+(random play) to about −10. The models, config and log are saved in
+`runs/<date>/<time>_torch_sac_point_reach_s0/`.
+
+**4. Watch the trained agent** (opens the MuJoCo viewer, so it needs a desktop session):
+
+```bash
+uv run prltf-eval run_dir=$(ls -dt runs/20*/* | head -1) render=true
+```
+
+`$(ls -dt runs/20*/* | head -1)` picks your most recent run. Drop `render=true` to only print
+the scores.
+
+**5. Try other combinations.** Any agent in `configs/agent/` works with any env in
+`configs/env/`, and `uv run prltf-train --help` lists them all:
+
+```bash
+uv run prltf-train agent=sb3_ppo env=hopper                         # SB3 PPO on Hopper
+uv run prltf-train agent=random env=point_reach total_timesteps=5000 # random baseline
+uv run prltf-train agent=sb3_sac env=walker2d tracking.mlflow.enabled=true
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db           # browse tracked runs
+```
+
+The rest of this README covers how it all fits together, then sweeps, tuning, tracking and
+adding your own algorithms and environments.
+
 ---
 
 ## Architecture
