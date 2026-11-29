@@ -1,5 +1,7 @@
 # PRLTF — a boilerplate framework for RL experiments
 
+[![CI](https://github.com/AbdoullahBougataya/PRLTF/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdoullahBougataya/PRLTF/actions/workflows/ci.yml)
+
 Swap **algorithms** and **environments** from the command line, sweep seeds and envs, tune
 hyperparameters with Optuna, and track runs in MLflow or Weights & Biases. New algorithms plug in
 without touching framework code: off-the-shelf ones through Stable-Baselines3, or hand-written ones in plain PyTorch.
@@ -309,6 +311,9 @@ uv run pytest                 # full suite (~30 s on a laptop CPU)
 uv run pytest -m "not slow"   # skip the per-agent training smoke tests
 uv run ruff check . && uv run ruff format .
 ```
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs Ruff, the test suite and a
+Docker build with a short training smoke test on every push to `main` and every pull request.
 
 ## Not included (yet)
 
