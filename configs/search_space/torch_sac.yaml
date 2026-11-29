@@ -1,0 +1,5 @@
+# Hyperparameters sampled by `prltf-tune`. Keys are dotted paths into the training config.
+agent.params.lr: {type: float, low: 1.0e-5, high: 1.0e-3, log: true}
+agent.params.batch_size: {type: categorical, choices: [128, 256, 512]}
+agent.params.gamma: {type: categorical, choices: [0.98, 0.99, 0.995]}
+agent.params.tau: {type: float, low: 0.001, high: 0.02, log: true}

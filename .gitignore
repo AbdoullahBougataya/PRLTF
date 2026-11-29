@@ -1,0 +1,17 @@
+# Python / tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Experiment outputs
+runs/
+outputs/
+multirun/
+mlflow.db
+mlruns/
+wandb/

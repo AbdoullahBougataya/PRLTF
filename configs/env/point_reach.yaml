@@ -1,0 +1,12 @@
+# Custom MuJoCo template env (src/prltf/envs/custom/point_reach.py). Trains in minutes on a CPU.
+id: prltf/PointReach-v0
+kwargs:
+  ctrl_cost_weight: 0.01
+  target_range: 0.8
+max_episode_steps: null   # null = the registered default (200)
+# Wrappers are applied in order on top of the env, e.g.:
+#   wrappers:
+#     - target: gymnasium.wrappers.TransformReward
+#       kwargs: {func: ...}       # (callables can't be expressed in YAML; write a small wrapper class)
+#     - target: gymnasium.wrappers.FlattenObservation
+wrappers: []

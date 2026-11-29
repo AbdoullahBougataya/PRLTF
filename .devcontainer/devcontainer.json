@@ -1,0 +1,20 @@
+{
+  // Dev container built from the project Dockerfile. The venv lives at /opt/venv inside the image.
+  "name": "PRLTF",
+  "build": { "dockerfile": "../Dockerfile", "context": ".." },
+  "workspaceMount": "source=${localWorkspaceFolder},target=/app,type=bind",
+  "workspaceFolder": "/app",
+  // MLflow UI: run `mlflow ui --host 0.0.0.0 --port 5000` inside the container.
+  "forwardPorts": [5000],
+  "remoteEnv": { "WANDB_API_KEY": "${localEnv:WANDB_API_KEY}" },
+  "postCreateCommand": "uv sync --frozen",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "charliermarsh.ruff"],
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/venv/bin/python",
+        "[python]": { "editor.defaultFormatter": "charliermarsh.ruff" }
+      }
+    }
+  }
+}

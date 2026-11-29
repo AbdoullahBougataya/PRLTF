@@ -1,0 +1,3 @@
+# Uniformly random actions: a baseline score, and a quick smoke test for new environments.
+name: random
+params: {}

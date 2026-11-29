@@ -1,0 +1,18 @@
+# Reference plain-PyTorch SAC (src/prltf/agents/native/sac.py). Copy it to start your own algorithm.
+name: torch_sac
+params:
+  n_envs: 1
+  vectorization: sync     # sync | async (one process per env)
+  buffer_size: 1000000
+  batch_size: 256
+  learning_starts: 5000
+  lr: 3.0e-4
+  gamma: 0.99
+  tau: 0.005
+  alpha: 0.2              # initial entropy temperature
+  autotune_alpha: true
+  target_entropy: null    # default: -action_dim
+  hidden_sizes: [256, 256]
+  train_freq: 1
+  gradient_steps: 1
+  log_every: 1000

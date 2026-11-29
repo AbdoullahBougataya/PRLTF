@@ -1,0 +1,18 @@
+# Stable-Baselines3 SAC. Everything under `kwargs` goes straight to stable_baselines3.SAC.
+name: sb3
+params:
+  algo: SAC               # or an import path, e.g. sb3_contrib:TQC (after `uv add sb3-contrib`)
+  policy: MlpPolicy
+  n_envs: 1
+  kwargs:
+    learning_rate: 3.0e-4
+    buffer_size: 1000000
+    learning_starts: 5000
+    batch_size: 256
+    tau: 0.005
+    gamma: 0.99
+    train_freq: 1
+    gradient_steps: 1
+    ent_coef: auto
+    policy_kwargs:
+      net_arch: [256, 256]

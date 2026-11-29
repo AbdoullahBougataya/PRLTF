@@ -1,0 +1,29 @@
+# Optuna hyperparameter search. Inherits everything from train.yaml.
+#   prltf-tune agent=sb3_sac env=hopper tune.n_trials=30 total_timesteps=200000
+# The search space follows the agent choice (configs/search_space/<agent>.yaml); pick another
+# one with search_space=<name>. Periodic eval returns (eval.every_steps) drive pruning.
+defaults:
+  - train
+  - search_space: ${agent}
+  - _self_
+
+tune:
+  study_name: null    # default: <agent>_<env>; reusing a name resumes the study
+  storage: sqlite:///runs/optuna.db   # null = in-memory; view with `optuna-dashboard sqlite:///runs/optuna.db`
+  n_trials: 20
+  timeout_s: null
+  direction: maximize
+  sampler:
+    type: tpe         # tpe | random
+    seed: 0
+  pruner:
+    type: median      # median | none
+    n_startup_trials: 5
+    n_warmup_steps: 0
+
+hydra:
+  run:
+    dir: runs/tune/${now:%Y-%m-%d_%H-%M-%S}_${hydra:runtime.choices.agent}_${hydra:runtime.choices.env}
+  job:
+    name: tune       # log file: <run dir>/tune.log
+    chdir: false

@@ -1,0 +1,17 @@
+# Evaluate a saved model of a finished training run.
+#   prltf-eval run_dir=runs/2026-11-29/12-00-00_sb3_ppo_hopper_s0 checkpoint=best n_episodes=10
+#   prltf-eval run_dir=... render=true        # watch it in the MuJoCo viewer
+run_dir: ???          # a training run directory (contains config.yaml)
+checkpoint: best      # best | final | checkpoints/step_000050000
+n_episodes: 10
+deterministic: true
+render: false
+seed: null            # default: the run's evaluation seed
+device: null          # default: the run's device
+
+hydra:
+  run:
+    dir: ${run_dir}/eval/${now:%Y-%m-%d_%H-%M-%S}
+  job:
+    name: eval       # log file: <run dir>/eval.log
+    chdir: false

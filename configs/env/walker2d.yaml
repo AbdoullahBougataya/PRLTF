@@ -1,0 +1,5 @@
+# Gymnasium MuJoCo Walker2d-v5. `kwargs` go to gymnasium.make (see the Gymnasium docs for options).
+id: Walker2d-v5
+kwargs: {}
+max_episode_steps: null   # null = the registered default
+wrappers: []

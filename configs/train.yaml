@@ -1,0 +1,46 @@
+# Main training config.
+#   Pick components:   prltf-train agent=torch_sac env=hopper
+#   Override values:   prltf-train agent=sb3_ppo agent.params.kwargs.learning_rate=1e-4 seed=3
+#   Sweep (multirun):  prltf-train -m agent=sb3_ppo,sb3_sac env=hopper,walker2d seed=0,1,2
+#   Inspect config:    prltf-train agent=sb3_sac --cfg job
+defaults:
+  - agent: sb3_ppo
+  - env: inverted_pendulum
+  - _self_
+
+seed: 0
+total_timesteps: 100000
+device: auto          # auto | cpu | cuda | cuda:1 ...
+imports: []           # modules imported first, e.g. [my_project.agents] to register your own agents/envs
+
+eval:
+  every_steps: 10000  # 0 = evaluate only at the end
+  n_episodes: 5
+  deterministic: true
+
+checkpoint:
+  every_steps: 0      # 0 = keep only best/ and final/
+
+tracking:
+  experiment: null    # default: the env id
+  run_name: null      # default: <agent>_<env>_s<seed>
+  log_model: true     # upload best/ and final/ as artifacts
+  mlflow:
+    enabled: false
+    tracking_uri: null  # default sqlite:///mlflow.db (view with `mlflow ui`); or http://host:5000
+  wandb:
+    enabled: false
+    project: prltf
+    entity: null
+    mode: online        # online | offline | disabled
+    tags: []
+
+hydra:
+  run:
+    dir: runs/${now:%Y-%m-%d}/${now:%H-%M-%S}_${hydra:runtime.choices.agent}_${hydra:runtime.choices.env}_s${seed}
+  sweep:
+    dir: runs/multirun/${now:%Y-%m-%d_%H-%M-%S}
+    subdir: ${hydra.job.num}_${hydra:runtime.choices.agent}_${hydra:runtime.choices.env}_s${seed}
+  job:
+    name: train       # log file: <run dir>/train.log
+    chdir: false
