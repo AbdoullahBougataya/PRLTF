@@ -6,6 +6,7 @@ import pickle
 
 import gymnasium as gym
 import numpy as np
+import pytest
 from gymnasium.utils.env_checker import check_env
 
 from prltf.config import EnvConfig, WrapperSpec
@@ -72,3 +73,10 @@ def test_spaces(point_reach_factory: EnvFactory) -> None:
     obs_space, action_space = point_reach_factory.spaces()
     assert obs_space.shape == (6,)
     assert action_space.shape == (2,)
+
+
+@pytest.mark.filterwarnings("ignore:.*render_mode")
+def test_factory_rejects_unsupported_render_mode() -> None:
+    factory = EnvFactory(EnvConfig(id="CartPole-v1"))
+    with pytest.raises(ValueError, match="depth_array"):
+        factory.make(render_mode="depth_array")

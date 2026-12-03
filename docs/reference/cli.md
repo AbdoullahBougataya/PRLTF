@@ -1,6 +1,6 @@
 # Command-line interface
 
-PRLTF installs three commands, all [Hydra](https://hydra.cc/) applications reading `configs/`.
+PRLTF installs four commands, all [Hydra](https://hydra.cc/) applications reading `configs/`.
 Run them with `uv run <command>` (or activate `.venv`).
 
 | Command | Config file | Purpose |
@@ -8,6 +8,7 @@ Run them with `uv run <command>` (or activate `.venv`).
 | `prltf-train` | `configs/train.yaml` | Train one agent on one environment (or many with `-m`). |
 | `prltf-eval` | `configs/eval.yaml` | Reload a saved model from a run and evaluate it. |
 | `prltf-tune` | `configs/tune.yaml` | Run an Optuna hyperparameter study. |
+| `prltf-view` | `configs/view.yaml` | Show an environment with random actions, or record it. |
 
 ## Override syntax (all commands)
 
@@ -52,7 +53,7 @@ Hydra sweepers can use as an objective.
 ## `prltf-eval`
 
 ```bash
-prltf-eval run_dir=<path> [checkpoint=best] [n_episodes=10] [render=false] ...
+prltf-eval run_dir=<path> [checkpoint=best] [n_episodes=10] [render=false] [record=false] ...
 ```
 
 | Key | Default | Description |
@@ -62,12 +63,16 @@ prltf-eval run_dir=<path> [checkpoint=best] [n_episodes=10] [render=false] ...
 | `n_episodes` | `10` | Number of evaluation episodes. |
 | `deterministic` | `true` | Use the policy's deterministic action. |
 | `render` | `false` | Open the MuJoCo viewer (`render_mode="human"`); needs a display. |
+| `record` | `false` | Also record one episode off-screen to `<output dir>/media/`. |
+| `media.video`, `media.snapshots`, `media.trajectory`, `media.fps` | `true`, `5`, `true`, `null` | What the recording produces; see [Configuration › Media](configuration.md#media). |
 | `seed` | `null` | Episode seeds start here. `null` = the run's evaluation seed (`seed + 10000`). |
 | `device` | `null` | Device for the model. `null` = the run's `device`. |
 
 It rebuilds the env and the agent from `<run_dir>/config.yaml` and logs one summary line. Logs
 go to `<run_dir>/eval/<timestamp>/eval.log`. If `config.yaml` or the checkpoint directory is
-missing, it raises `FileNotFoundError`.
+missing, it raises `FileNotFoundError`. With `record=true`, the recorded episode uses the first
+evaluation seed and is not part of the score; its files are `video.mp4`, `snapshots.png` and
+`trajectory.png` in `<run_dir>/eval/<timestamp>/media/`.
 
 ## `prltf-tune`
 
@@ -80,12 +85,33 @@ group (default: same name as the `agent` choice). See
 [Configuration › Tuning](configuration.md#tuning-configstuneyaml). It raises `RuntimeError` if
 the study ends with no completed trial.
 
+## `prltf-view`
+
+```bash
+prltf-view [env=<name>] [n_episodes=1] [seed=0] [record=false] [key=value ...]
+```
+
+| Key | Default | Description |
+|---|---|---|
+| `env` | `point_reach` | Env config group, as for training. |
+| `seed` | `0` | Seed of the first episode (then `seed + 1`, ...) and of the random actions. |
+| `n_episodes` | `1` | Episodes shown in the viewer. |
+| `imports` | `[]` | Modules imported first, e.g. ones that register your own envs. |
+| `record` | `false` | Record one episode off-screen instead of opening the viewer. |
+| `media.*` | as for `prltf-eval` | What the recording produces. |
+
+Runs the env with uniformly random actions. Without `record`, it opens the MuJoCo viewer and logs
+each episode's return. With `record=true`, it writes `media/video.mp4`, `media/snapshots.png` and
+`media/trajectory.png` to `runs/view/<YYYY-MM-DD_HH-MM-SS>_<env>/`. If the env doesn't support
+the needed render mode, it raises `ValueError`.
+
 ## Environment variables
 
 | Variable | Used by | Effect |
 |---|---|---|
 | `HYDRA_FULL_ERROR=1` | Hydra | Full tracebacks. |
-| `MUJOCO_GL` | MuJoCo | Rendering backend: `glfw` (default with a display), `egl`, `osmesa`. |
+| `MUJOCO_GL` | MuJoCo | Off-screen rendering backend: `glfw` (needs a display), `egl`, `osmesa`. Unset = try them in that order. |
+| `PYOPENGL_PLATFORM` | PyOpenGL | Set it to `osmesa` together with `MUJOCO_GL=osmesa` (the Docker image does). |
 | `WANDB_API_KEY` | W&B | Authenticates without `wandb login`. |
 | `MLFLOW_TRACKING_URI` | MLflow | Default tracking URI when `tracking.mlflow.tracking_uri` is `null`. |
 | `MLFLOW_DISABLE_AGENT_HINT` | MLflow | PRLTF sets it to `1` to silence an MLflow import hint. |

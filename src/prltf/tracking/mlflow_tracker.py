@@ -7,6 +7,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 # MLflow prints a hint about its tracing skills on import; it's noise for RL runs.
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
@@ -41,6 +43,15 @@ class MLflowTracker:
     def log_metrics(self, metrics: Mapping[str, float], step: int) -> None:
         """Log metrics at ``step``."""
         mlflow.log_metrics({key: float(value) for key, value in metrics.items()}, step=step)
+
+    def log_image(self, key: str, image: np.ndarray, step: int) -> None:
+        """Log an image under ``key`` at ``step``: the run page shows it with a step slider."""
+        # Synchronous: the asynchronous default can still be uploading when the run ends.
+        mlflow.log_image(image, key=key, step=step, synchronous=True)
+
+    def log_video(self, key: str, path: Path, step: int) -> None:
+        """Log the video file as an artifact under ``media/<key>/``."""
+        mlflow.log_artifact(str(path), artifact_path=f"media/{key}")
 
     def log_artifact(self, path: Path) -> None:
         """Log a file, or a directory under its own name."""

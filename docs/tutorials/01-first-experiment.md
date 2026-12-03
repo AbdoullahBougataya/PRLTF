@@ -69,11 +69,12 @@ ls -A $(ls -dt runs/20*/* | head -1)
 ```
 
 ```
-best  config.yaml  final  .hydra  train.log
+best  config.yaml  final  .hydra  media  train.log
 ```
 
 - `config.yaml` is the complete, validated configuration of this run.
 - `best/` holds the model with the highest evaluation return; `final/` holds the model at the end.
+- `media/eval/learning_curve/` holds a plot of the evaluation return against training steps.
 - `train.log` has the same log lines you saw in the terminal.
 
 ## Step 4: Watch the agent
@@ -94,6 +95,23 @@ the target:
 ```bash
 uv run prltf-eval run_dir=$(ls -dt runs/20*/* | head -1) render=true n_episodes=3
 ```
+
+No display, or want to keep a copy? Record an episode instead:
+
+```bash
+uv run prltf-eval run_dir=$(ls -dt runs/20*/* | head -1) record=true
+```
+
+```
+Recorded episode: return -11.39 over 200 steps, saved to .../eval/2026-12-03_14-31-41/media
+.../best | 10 episodes | mean return -7.54 ± 3.21 | mean length 200.0
+```
+
+That folder holds `video.mp4`, `snapshots.png` (five frames from the episode, side by side) and
+`trajectory.png` (reward, actions and observations against time). In the snapshots, the blue
+ball covers the red target by step 48 and stays there. The trajectory plot shows the same thing
+as numbers: the reward climbs to about 0 within roughly 35 steps, and the actions settle at 0
+soon after.
 
 ## Step 5: Change one thing
 
@@ -118,7 +136,7 @@ uv run prltf-train agent=torch_sac env=point_reach --cfg job
 - `prltf-train agent=<name> env=<name>` trains any agent on any environment.
 - A random baseline tells you what "no skill" scores.
 - Each run directory holds the config, the best and final models, and a log.
-- `prltf-eval` reloads a saved model to score or watch it.
+- `prltf-eval` reloads a saved model to score, watch (`render=true`) or record (`record=true`) it.
 
 **Next:** [Tutorial 2: Write your own agent](02-write-your-own-agent.md), or browse the
 [how-to guides](../index.md#how-to-guides) for sweeps, tuning and tracking.

@@ -28,6 +28,8 @@ Start here if you're new to the project.
 - [Tune hyperparameters with Optuna](how-to/tune-hyperparameters.md)
 - [Track experiments with MLflow or Weights & Biases](how-to/track-experiments.md)
 - [Evaluate and watch a trained agent](how-to/evaluate-a-run.md)
+- [See environments and record episodes](how-to/see-and-record.md): viewer, videos, snapshots,
+  plots
 - [Add an environment](how-to/add-an-environment.md)
 - [Add an algorithm](how-to/add-an-algorithm.md)
 - [Run in Docker or a devcontainer](how-to/run-in-docker.md)
@@ -35,12 +37,14 @@ Start here if you're new to the project.
 
 ## Reference
 
-- [Command-line interface](reference/cli.md): `prltf-train`, `prltf-eval`, `prltf-tune`
+- [Command-line interface](reference/cli.md): `prltf-train`, `prltf-eval`, `prltf-tune`,
+  `prltf-view`
 - [Configuration](reference/configuration.md): every config key and its default
 - [Built-in agents](reference/agents.md): `random`, `sb3`, `torch_sac` and their parameters
 - [Environments](reference/environments.md): shipped env configs and the PointReach env
 - [Run outputs](reference/run-outputs.md): run directories, saved files and logged metrics
-- [Python API](reference/python-api.md): `Agent`, `TrainingHooks`, `EnvFactory` and friends
+- [Python API](reference/python-api.md): `Agent`, `TrainingHooks`, `EnvFactory`, `prltf.media`
+  and friends
 
 ## Explanation
 

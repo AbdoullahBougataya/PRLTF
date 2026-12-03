@@ -10,6 +10,7 @@ from typing import Any
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 os.environ.setdefault("WANDB_SILENT", "true")
 
+import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 from hydra import compose, initialize_config_dir  # noqa: E402
 from omegaconf import OmegaConf  # noqa: E402
@@ -48,6 +49,8 @@ class RecordingTracker:
         self.params: list[Mapping[str, Any]] = []
         self.metrics: list[tuple[int, dict[str, float]]] = []
         self.artifacts: list[Path] = []
+        self.images: list[tuple[int, str]] = []
+        self.videos: list[tuple[int, str, Path]] = []
         self.closed_with: bool | None = None
 
     def log_params(self, params: Mapping[str, Any]) -> None:
@@ -55,6 +58,14 @@ class RecordingTracker:
 
     def log_metrics(self, metrics: Mapping[str, float], step: int) -> None:
         self.metrics.append((step, dict(metrics)))
+
+    def log_image(self, key: str, image: np.ndarray, step: int) -> None:
+        assert image.ndim == 3 and image.dtype == np.uint8
+        self.images.append((step, key))
+
+    def log_video(self, key: str, path: Path, step: int) -> None:
+        assert path.is_file()
+        self.videos.append((step, key, path))
 
     def log_artifact(self, path: Path) -> None:
         self.artifacts.append(path)

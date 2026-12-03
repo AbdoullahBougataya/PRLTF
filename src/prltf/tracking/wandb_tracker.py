@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import wandb
 
 
@@ -48,6 +49,14 @@ class WandbTracker:
         self._run.log(
             {**{key: float(value) for key, value in metrics.items()}, "global_step": step}
         )
+
+    def log_image(self, key: str, image: np.ndarray, step: int) -> None:
+        """Log an image under ``key`` together with ``global_step=step``."""
+        self._run.log({key: wandb.Image(image), "global_step": step})
+
+    def log_video(self, key: str, path: Path, step: int) -> None:
+        """Log the MP4 file under ``key`` together with ``global_step=step``."""
+        self._run.log({key: wandb.Video(str(path), format="mp4"), "global_step": step})
 
     def log_artifact(self, path: Path) -> None:
         """Upload a file or a directory as a W&B artifact named ``<run id>-<file name>``."""

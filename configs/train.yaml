@@ -21,6 +21,13 @@ eval:
 checkpoint:
   every_steps: 0      # 0 = keep only best/ and final/
 
+media:                # rendered evaluation episodes, saved under media/eval/ and sent to the trackers
+  every_steps: 0      # 0 = off; otherwise record every N steps and once more at the end
+  video: true         # media/eval/video/step_*.mp4
+  snapshots: 5        # media/eval/snapshots/step_*.png: N evenly spaced frames side by side (0 = none)
+  trajectory: true    # media/eval/trajectory/step_*.png: rewards, actions, observations vs. time
+  fps: null           # default: the env's render_fps
+
 tracking:
   experiment: null    # default: the env id
   run_name: null      # default: <agent>_<env>_s<seed>

@@ -20,6 +20,8 @@ Defaults list: `agent: sb3_ppo`, `env: inverted_pendulum`.
 | `eval.n_episodes` | int ≥ 1 | `5` | Episodes per evaluation. |
 | `eval.deterministic` | bool | `true` | Deterministic actions during evaluation. |
 | `checkpoint.every_steps` | int ≥ 0 | `0` | Save `checkpoints/step_*` this often. `0` = only `best/` and `final/`. |
+| `media.every_steps` | int ≥ 0 | `0` | Record a rendered evaluation episode this often, and once more at the end. `0` = no recordings. |
+| `media.video`, `media.snapshots`, `media.trajectory`, `media.fps` | | | What each recording produces; see [Media](#media). |
 | `tracking.experiment` | str \| null | `null` | MLflow experiment / W&B group. `null` = the env id. |
 | `tracking.run_name` | str \| null | `null` | Run name. `null` = `<agent>_<env>_s<seed>`. |
 | `tracking.log_model` | bool | `true` | Upload `best/` and `final/` as artifacts. |
@@ -35,6 +37,21 @@ Hydra settings in the same file: the run directory
 `runs/<date>/<time>_<agent>_<env>_s<seed>`, the sweep directory
 `runs/multirun/<timestamp>/<n>_<agent>_<env>_s<seed>`, and `hydra.job.chdir: false` (the working
 directory is not changed).
+
+### Media
+
+Recording settings shared by `media` in `train.yaml`, `eval.yaml` and `view.yaml`.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `video` | bool | `true` | Save the episode as an MP4. |
+| `snapshots` | int ≥ 0 | `5` | Evenly spaced frames shown side by side in one PNG. `0` = none. |
+| `trajectory` | bool | `true` | Plot rewards, actions and observations against the env step. |
+| `fps` | int > 0 \| null | `null` | Video frame rate. `null` = the env's `render_fps` (real time). |
+| `every_steps` | int ≥ 0 | `0` | `train.yaml` only: see the table above. |
+
+Frame size and camera are env options, not media options: MuJoCo envs take `width`, `height`,
+`camera_name` and `camera_id` under `env.kwargs`.
 
 ## Agent (`configs/agent/`)
 
@@ -59,7 +76,12 @@ Shipped files are listed in [Environments](environments.md).
 ## Evaluation (`configs/eval.yaml`)
 
 See [CLI › prltf-eval](cli.md#prltf-eval) for `run_dir`, `checkpoint`, `n_episodes`,
-`deterministic`, `render`, `seed` and `device`.
+`deterministic`, `render`, `record`, `media`, `seed` and `device`.
+
+## Viewing (`configs/view.yaml`)
+
+Defaults list: `env: point_reach`. See [CLI › prltf-view](cli.md#prltf-view) for `seed`,
+`n_episodes`, `imports`, `record` and `media`.
 
 ## Tuning (`configs/tune.yaml`)
 

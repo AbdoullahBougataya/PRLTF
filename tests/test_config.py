@@ -13,7 +13,7 @@ from prltf.agents.native.sac import SACParams
 from prltf.agents.random_agent import RandomParams
 from prltf.agents.sb3 import SB3Params, resolve_algorithm
 from prltf.cli import CONFIG_PATH
-from prltf.config import RunConfig, SearchSpace, TuneSettings
+from prltf.config import EvalJobConfig, RunConfig, SearchSpace, TuneSettings, ViewConfig
 
 AGENT_PARAM_MODELS: dict[str, type[BaseModel]] = {
     "random": RandomParams,
@@ -70,3 +70,13 @@ def test_search_space_rejects_bad_paths() -> None:
         SearchSpace.model_validate(
             {"params": {"agent..lr": {"type": "float", "low": 0, "high": 1}}}
         )
+
+
+@pytest.mark.parametrize("env", ENV_CHOICES)
+def test_view_config_validates(compose_config, env: str) -> None:
+    ViewConfig.model_validate(compose_config("view", [f"env={env}"]))
+
+
+def test_eval_config_validates(compose_config) -> None:
+    job = EvalJobConfig.model_validate(compose_config("eval", ["run_dir=runs/x", "record=true"]))
+    assert job.record and job.media.video

@@ -64,10 +64,10 @@ Environments get **no** extra registry. Gymnasium already has one (`gymnasium.re
 
 ## Trackers behind one protocol
 
-MLflow, W&B and the console all implement a four-method `Tracker` protocol, and a
-`CompositeTracker` fans calls out to whichever are enabled. Agents never talk to a tracker
-directly; they call `hooks.log`. Adding TensorBoard or another backend means adding one class,
-and no agent changes.
+MLflow, W&B and the console all implement a six-method `Tracker` protocol (params, metrics,
+images, videos, artifacts, close), and a `CompositeTracker` fans calls out to whichever are
+enabled. Agents never talk to a tracker directly; they call `hooks.log` (and `hooks.log_figure`
+for plots). Adding TensorBoard or another backend means adding one class, and no agent changes.
 
 ## Failing fast
 

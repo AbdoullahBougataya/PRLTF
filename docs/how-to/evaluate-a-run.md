@@ -32,6 +32,20 @@ uv run prltf-eval run_dir=... render=true n_episodes=3
 
 This opens the MuJoCo viewer, so it needs a desktop session (not SSH or Docker without a display).
 
+## Record it
+
+```bash
+uv run prltf-eval run_dir=... record=true
+```
+
+```
+Recorded episode: return -11.39 over 200 steps, saved to .../eval/2026-12-03_14-31-41/media
+```
+
+This saves a video, a strip of snapshots and a trajectory plot of one extra episode (with the
+first evaluation seed) to `<run_dir>/eval/<timestamp>/media/`. It renders off-screen, so it
+works without a display. See [See environments and record episodes](see-and-record.md).
+
 ## Other options
 
 | Override | Effect |
@@ -43,4 +57,5 @@ This opens the MuJoCo viewer, so it needs a desktop session (not SSH or Docker w
 Evaluate a run inside a multirun or tuning folder the same way, e.g.
 `run_dir=runs/multirun/2026-11-29_15-46-58/2_sb3_sac_inverted_pendulum_s0`.
 
-Each evaluation's log is saved to `<run_dir>/eval/<timestamp>/eval.log`.
+Each evaluation's log is saved to `<run_dir>/eval/<timestamp>/eval.log`, next to its `media/`
+folder if you recorded.

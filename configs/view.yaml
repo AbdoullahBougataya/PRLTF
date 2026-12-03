@@ -1,0 +1,24 @@
+# Look at an environment, without an agent: random actions in the MuJoCo viewer, or recorded.
+#   prltf-view env=hopper                     # watch it in a viewer window (needs a display)
+#   prltf-view env=point_reach record=true    # save a video, snapshots and a trajectory plot
+#   prltf-view env=ant n_episodes=3 env.kwargs.width=640 env.kwargs.height=360
+defaults:
+  - env: point_reach
+  - _self_
+
+seed: 0
+n_episodes: 1         # watched episodes (a recording is always one episode)
+imports: []           # modules imported first, e.g. [my_project.envs] to register your own envs
+record: false         # record instead of opening a viewer window
+media:
+  video: true
+  snapshots: 5
+  trajectory: true
+  fps: null           # default: the env's render_fps
+
+hydra:
+  run:
+    dir: runs/view/${now:%Y-%m-%d_%H-%M-%S}_${hydra:runtime.choices.env}
+  job:
+    name: view        # log file: <output dir>/view.log
+    chdir: false

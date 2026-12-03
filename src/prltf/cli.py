@@ -3,7 +3,9 @@
 - ``prltf-train``: train one agent on one env, e.g. ``prltf-train agent=torch_sac env=hopper``.
   Sweep with ``-m``: ``prltf-train -m seed=0,1,2 env=hopper,walker2d``.
 - ``prltf-eval``: reload a run and evaluate a saved model, e.g. ``prltf-eval run_dir=runs/...``.
+  Add ``render=true`` to watch it, ``record=true`` to save a video, snapshots and plots.
 - ``prltf-tune``: Optuna hyperparameter search, e.g. ``prltf-tune agent=sb3_sac env=hopper``.
+- ``prltf-view``: look at an env with random actions, e.g. ``prltf-view env=hopper``.
 
 The configs are located relative to this file, so the package must be installed in editable
 mode, as ``uv sync`` does. Add your own config directories with
@@ -60,6 +62,7 @@ def evaluate(cfg: DictConfig) -> float:
     from prltf.agents.registry import get_agent_class
     from prltf.config import EvalJobConfig, RunConfig
     from prltf.envs.factory import EnvFactory
+    from prltf.media import MediaWriter
     from prltf.training.evaluation import evaluate as evaluate_agent
     from prltf.training.runner import EVAL_SEED_OFFSET
     from prltf.utils import import_modules, resolve_device
@@ -82,12 +85,31 @@ def evaluate(cfg: DictConfig) -> float:
         model_dir, env_factory, seed=seed, device=resolve_device(job.device or run_cfg.device)
     )
     env = env_factory.make(render_mode="human" if job.render else None)
+    # Recording uses its own off-screen env: a viewer window ("human" mode) returns no frames.
+    record_env = env_factory.make(render_mode="rgb_array") if job.record else None
     try:
         result = evaluate_agent(
             agent, env, job.n_episodes, seed=seed, deterministic=job.deterministic
         )
+        if record_env is not None:
+            out_dir = Path(HydraConfig.get().runtime.output_dir)
+            recording = MediaWriter(out_dir).episode(
+                "media",
+                lambda obs: agent.predict(obs, job.deterministic),
+                record_env,
+                seed=seed,
+                config=job.media,
+            )
+            log.info(
+                "Recorded episode: return %.2f over %d steps, saved to %s",
+                recording.episode_return,
+                recording.length,
+                out_dir / "media",
+            )
     finally:
         env.close()
+        if record_env is not None:
+            record_env.close()
         agent.close()
 
     log.info(
@@ -123,3 +145,45 @@ def tune(cfg: DictConfig) -> float:
         raise RuntimeError(f"Study {study_name!r} has no completed trials (all pruned or failed)")
     log.info("Study %s: best value %.2f with %s", study_name, study.best_value, study.best_params)
     return study.best_value
+
+
+@hydra.main(version_base=None, config_path=CONFIG_PATH, config_name="view")
+def view(cfg: DictConfig) -> None:
+    """Run an env with random actions in the viewer, or record one episode with ``record=true``."""
+    from prltf.config import ViewConfig
+    from prltf.envs.factory import EnvFactory
+    from prltf.media import MediaWriter
+    from prltf.utils import import_modules
+
+    job = ViewConfig.model_validate(_to_dict(cfg))
+    import_modules(job.imports)
+    env = EnvFactory(job.env, tuple(job.imports)).make(
+        render_mode="rgb_array" if job.record else "human"
+    )
+    env.action_space.seed(job.seed)
+    try:
+        if job.record:
+            out_dir = Path(HydraConfig.get().runtime.output_dir)
+            recording = MediaWriter(out_dir).episode(
+                "media", lambda obs: env.action_space.sample(), env, seed=job.seed, config=job.media
+            )
+            log.info(
+                "Recorded episode: return %.2f over %d steps, saved to %s",
+                recording.episode_return,
+                recording.length,
+                out_dir / "media",
+            )
+            return
+        for episode in range(job.n_episodes):
+            env.reset(seed=job.seed + episode)
+            episode_return, episode_length, done = 0.0, 0, False
+            while not done:  # MuJoCo envs draw the viewer window on every step in "human" mode
+                _, reward, terminated, truncated, _ = env.step(env.action_space.sample())
+                episode_return += float(reward)
+                episode_length += 1
+                done = terminated or truncated
+            log.info(
+                "Episode %d: return %.2f over %d steps", episode, episode_return, episode_length
+            )
+    finally:
+        env.close()

@@ -34,6 +34,18 @@ evaluations therefore see the **same start states and targets**, so a change in 
 change in the policy, not luckier episodes. The offset keeps evaluation episodes distinct from the
 training episodes.
 
+## Recordings
+
+Recordings (`media.every_steps`) follow the same threshold rule, plus one at the end of training.
+Each one renders a single extra episode on the evaluation env, reset with the first evaluation
+seed and using the evaluation `deterministic` setting. The recorded episode is therefore the first
+evaluation episode replayed with rendering on. It is a separate rollout, so its return isn't part
+of `eval/*`, and with deterministic actions on a deterministic env it matches that episode
+exactly. Recordings run after the evaluation and the checkpoint due at the same step.
+
+Rendering only happens in these episodes. Training envs never render, so recording doesn't slow
+down data collection, and vector envs in subprocesses need no OpenGL context.
+
 ## Best vs. final model
 
 After each evaluation the framework compares the mean return with the best so far and, if it

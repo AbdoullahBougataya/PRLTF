@@ -71,24 +71,33 @@ class EnvFactory:
 ```
 
 `make` imports `imports`, calls `gymnasium.make(id, max_episode_steps=..., **kwargs)` and applies
-the wrappers in order. `thunk` returns a picklable constructor for vector envs, including
+the wrappers in order. It raises `ValueError` if the env doesn't list `render_mode` in its
+`metadata["render_modes"]`. `thunk` returns a picklable constructor for vector envs, including
 subprocess ones. Importing the module registers the custom envs in `prltf.envs.custom`.
 
 ## Training — `prltf.training`
 
 ### `TrainingHooks` (`prltf.training.hooks`)
 
-Created by the runner and passed to `Agent.learn`.
+Created by the runner and passed to `Agent.learn`. Its constructor raises `ValueError` when
+recording is on (`media_config.every_steps > 0`) but the eval env wasn't made with
+`render_mode="rgb_array"`.
 
 | Member | Description |
 |---|---|
 | `log(metrics, step)` | Send metrics to the trackers. |
-| `on_step(step) -> bool` | Runs the evaluation and checkpoint due at `step`. Returns `False` when the agent must stop. |
+| `log_figure(key, figure, step) -> Path` | Save a Matplotlib figure as `media/<key>/step_NNNNNNNNN.png` and send it to the trackers. The figure is left open. |
+| `log_image(key, image, step) -> Path` | Same for an `HxWx3` `uint8` array. |
+| `on_step(step) -> bool` | Runs the evaluation, checkpoint and recording due at `step`. Returns `False` when the agent must stop. |
 | `evaluate(step) -> EvalResult` | Evaluate now, log `eval/*`, save `best/` on improvement, call the eval listeners. |
 | `final_evaluation() -> EvalResult` | Evaluate at `last_step`, reusing an evaluation already done at that step. |
+| `record(step) -> EpisodeRecording` | Record one evaluation episode now into `media/eval/{video,snapshots,trajectory}/`. Needs an `rgb_array` eval env. |
+| `final_recording()` | Record at `last_step` if `media.every_steps > 0`, unless already done at that step. |
+| `log_learning_curve()` | Save `media/eval/learning_curve/` from `eval_history`, if it has two or more entries. |
 | `request_stop()` | Make the next `on_step` return `False`. |
 | `last_step` | Highest step passed to `on_step`. |
 | `last_eval`, `best` | `(step, EvalResult)` or `None`. |
+| `eval_history` | Every `(step, EvalResult)` so far, in order. |
 
 `EvalListener = Callable[[int, EvalResult], None]` is called after every evaluation. It may raise
 (e.g. `optuna.TrialPruned`) or call `request_stop()`.
@@ -115,8 +124,9 @@ def run_training(cfg: RunConfig, run_dir: Path, *,
 ```
 
 Runs one job: saves `config.yaml`, seeds, builds the env factory, trackers, agent and hooks,
-calls `learn`, then saves `final/` and runs the final evaluation. Exceptions propagate, and
-trackers are closed with `failed=True`.
+calls `learn`, then saves `final/` and runs the final evaluation, the final recording and the
+learning curve. The eval env is made with `render_mode="rgb_array"` only when
+`media.every_steps > 0`. Exceptions propagate, and trackers are closed with `failed=True`.
 
 `TrainResult` fields: `run_dir`, `final_step`, `final_eval`, `best_step`, `best_eval`,
 `wall_time_s`. Other names: `EVAL_SEED_OFFSET = 10_000`, and `default_run_name(cfg)`.
@@ -127,6 +137,8 @@ trackers are closed with `failed=True`.
 class Tracker(Protocol):
     def log_params(self, params: Mapping[str, Any]) -> None
     def log_metrics(self, metrics: Mapping[str, float], step: int) -> None
+    def log_image(self, key: str, image: np.ndarray, step: int) -> None   # HxWx3 uint8
+    def log_video(self, key: str, path: Path, step: int) -> None          # an MP4 file
     def log_artifact(self, path: Path) -> None          # file or directory
     def close(self, failed: bool = False) -> None
 ```
@@ -136,8 +148,26 @@ class Tracker(Protocol):
 | `build_tracker(cfg, *, run_dir, run_name, experiment) -> CompositeTracker` | Console tracker plus every enabled backend. |
 | `ConsoleTracker` | Logs `eval/*` at INFO, other metrics at DEBUG. |
 | `CompositeTracker(trackers)` | Fans every call out; closes in reverse order. |
-| `MLflowTracker` (`prltf.tracking.mlflow_tracker`) | One MLflow run; params flattened to dotted keys. |
-| `WandbTracker` (`prltf.tracking.wandb_tracker`) | One W&B run; metrics plotted against `global_step`. |
+| `MLflowTracker` (`prltf.tracking.mlflow_tracker`) | One MLflow run; params flattened to dotted keys; images via `mlflow.log_image`, videos as artifacts. |
+| `WandbTracker` (`prltf.tracking.wandb_tracker`) | One W&B run; metrics, `wandb.Image` and `wandb.Video` plotted against `global_step`. |
+
+## Media — `prltf.media`
+
+Rendering, figures and saving. Rendering needs an env made with `render_mode="rgb_array"` and an
+OpenGL backend (see `MUJOCO_GL` in [CLI › Environment variables](cli.md#environment-variables)).
+
+| Object | Description |
+|---|---|
+| `record_episode(policy, env, *, seed, n_snapshots=5, on_frame=None) -> EpisodeRecording` | Run one episode with `policy(obs) -> action`, rendering after the reset and every step. Each frame goes to `on_frame` as it's rendered; only `n_snapshots` frames are kept. Raises `ValueError` for a non-`rgb_array` env. |
+| `EpisodeRecording` | Frozen dataclass: `observations` (`length + 1` rows), `actions`, `rewards` (flattened with `gymnasium.spaces.flatten`), `snapshots` (`(step, frame)` pairs); properties `length`, `episode_return`. |
+| `SnapshotSampler(n, capacity=None)` | Keeps `n` evenly spaced frames of a stream of unknown length, holding at most `capacity` (default `8 * n`). `add(step, frame)`, `select()`. |
+| `trajectory_figure(recording) -> Figure` | Reward, actions and observations against the env step (heatmaps above 8 dimensions). |
+| `snapshot_figure(snapshots) -> Figure` | Frames side by side, titled with their step. |
+| `learning_curve_figure(history) -> Figure` | Mean eval return ± std against env steps, from `(step, EvalResult)` pairs. |
+| `figure_to_array(figure) -> np.ndarray` | Render any Matplotlib figure to `HxWx3` `uint8`. |
+| `MediaWriter(root, tracker=None)` | `image(key, image, step=None)`, `figure(key, figure, step=None)` and `episode(key, policy, env, *, seed, config, step=None) -> EpisodeRecording` save to `root/<key>/step_NNNNNNNNN.<ext>` (or `root/<key>.<ext>` without a step) and log to `tracker`, which then needs a step. |
+
+The figure functions build `matplotlib.figure.Figure` objects directly, without `pyplot`.
 
 ## Tuning — `prltf.tuning`
 
@@ -151,8 +181,8 @@ class Tracker(Protocol):
 ## Configuration models — `prltf.config`
 
 Pydantic models, all with `extra="forbid"`: `RunConfig`, `AgentConfig`, `EnvConfig`,
-`WrapperSpec`, `EvalConfig`, `CheckpointConfig`, `TrackingConfig`, `MLflowConfig`,
-`WandbConfig`, `EvalJobConfig`, `TuneSettings`, `SamplerConfig`, `PrunerConfig`, `SearchSpace`,
+`WrapperSpec`, `EvalConfig`, `CheckpointConfig`, `RecordConfig`, `MediaConfig`,
+`TrackingConfig`, `MLflowConfig`, `WandbConfig`, `EvalJobConfig`, `ViewConfig`, `TuneSettings`, `SamplerConfig`, `PrunerConfig`, `SearchSpace`,
 `FloatParam`, `IntParam`, `CategoricalParam`. Their fields are documented in
 [Configuration](configuration.md).
 

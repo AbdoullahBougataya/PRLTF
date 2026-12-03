@@ -34,8 +34,14 @@ jobs:
     name: Tests (pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Recording tests render MuJoCo off-screen; OSMesa does it on the CPU, without a display.
+    env:
+      MUJOCO_GL: osmesa
+      PYOPENGL_PLATFORM: osmesa
     steps:
       - uses: actions/checkout@v7
+      - name: Install OSMesa
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libosmesa6
       # Python version comes from .python-version.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
       - name: Install dependencies
@@ -58,9 +64,9 @@ jobs:
           tags: prltf:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # Trains the random agent briefly on the custom MuJoCo env inside the container
-      # (headless OSMesa), which exercises the image end to end.
+      # Trains the random agent briefly on the custom MuJoCo env inside the container and
+      # records the final episode (headless OSMesa rendering), exercising the image end to end.
       - name: Smoke-test the image
         run: >-
           docker run --rm prltf:ci prltf-train agent=random env=point_reach
-          total_timesteps=400 eval.every_steps=0 eval.n_episodes=1
+          total_timesteps=400 eval.every_steps=0 eval.n_episodes=1 media.every_steps=400

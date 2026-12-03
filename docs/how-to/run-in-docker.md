@@ -48,6 +48,9 @@ Open the project and choose **Reopen in Container**. The devcontainer:
 
 ## Rendering
 
-The image sets `MUJOCO_GL=osmesa`, which renders on the CPU without a display. The MuJoCo viewer
-(`prltf-eval render=true`) needs a real display and won't work in a plain container. On a host
-with NVIDIA drivers and the container toolkit, `MUJOCO_GL=egl` renders on the GPU.
+The image sets `MUJOCO_GL=osmesa`, which renders on the CPU without a display, so recordings
+work in the container (`media.every_steps`, `prltf-eval record=true`, `prltf-view record=true`;
+see [See environments and record episodes](see-and-record.md)). The MuJoCo viewer
+(`prltf-eval render=true`, `prltf-view` without `record=true`) needs a real display and won't
+work in a plain container. On a host with NVIDIA drivers and the container toolkit,
+`MUJOCO_GL=egl` renders on the GPU.

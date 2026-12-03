@@ -21,6 +21,8 @@ TINY = [
     "eval.every_steps=200",
     "eval.n_episodes=1",
 ]
+# One recording, at the end of training, with small frames (needs an OpenGL backend).
+TINY_MEDIA = ["media.every_steps=400", "+env.kwargs.width=64", "+env.kwargs.height=64"]
 
 
 def test_run_writes_models_and_config(compose_config, tmp_path: Path) -> None:
@@ -69,6 +71,7 @@ def test_mlflow_tracking(compose_config, tmp_path: Path, monkeypatch) -> None:
         f"tracking.mlflow.tracking_uri={uri}",
         "tracking.experiment=test-exp",
         "tracking.run_name=test-run",
+        *TINY_MEDIA,
     ]
     run_training(RunConfig.model_validate(compose_config("train", overrides)), tmp_path / "run")
 
@@ -82,13 +85,24 @@ def test_mlflow_tracking(compose_config, tmp_path: Path, monkeypatch) -> None:
     assert run.data.params["agent.name"] == "random"
     artifact_names = {a.path for a in client.list_artifacts(run.info.run_id)}
     assert {"config.yaml", "final", "best"} <= artifact_names
+    videos = [a.path for a in client.list_artifacts(run.info.run_id, "media/eval/video")]
+    assert videos == ["media/eval/video/step_000000400.mp4"]
+    images = [a.path for a in client.list_artifacts(run.info.run_id, "images")]
+    for key in ("eval~snapshots", "eval~trajectory", "eval~learning_curve"):  # "/" becomes "~"
+        assert any(key in path for path in images), (key, images)
 
 
 def test_wandb_offline_tracking(compose_config, tmp_path: Path) -> None:
-    overrides = [*TINY, "tracking.wandb.enabled=true", "tracking.wandb.mode=offline"]
+    overrides = [
+        *TINY,
+        "tracking.wandb.enabled=true",
+        "tracking.wandb.mode=offline",
+        *TINY_MEDIA,
+    ]
     run_training(RunConfig.model_validate(compose_config("train", overrides)), tmp_path / "run")
-    offline_runs = list((tmp_path / "run" / "wandb").glob("offline-run-*"))
-    assert len(offline_runs) == 1
+    (offline_run,) = (tmp_path / "run" / "wandb").glob("offline-run-*")
+    assert list(offline_run.glob("files/media/videos/**/*.mp4"))
+    assert len(list(offline_run.glob("files/media/images/**/*.png"))) == 3
 
 
 def test_mlflow_flatten() -> None:
@@ -96,3 +110,26 @@ def test_mlflow_flatten() -> None:
 
     nested: Mapping[str, Any] = {"a": {"b": 1, "c": {"d": [1, 2]}}, "e": {}, "f": None}
     assert flatten(nested) == {"a.b": 1, "a.c.d": [1, 2], "e": {}, "f": None}
+
+
+def test_run_records_media(compose_config, tmp_path: Path, monkeypatch, recording_tracker) -> None:
+    monkeypatch.setattr(runner_module, "build_tracker", lambda *a, **k: recording_tracker)
+    overrides = [*TINY, "media.every_steps=300", "+env.kwargs.width=64", "+env.kwargs.height=64"]
+    run_training(RunConfig.model_validate(compose_config("train", overrides)), tmp_path)
+
+    media = tmp_path / "media" / "eval"
+    for kind, suffix in [("video", "mp4"), ("snapshots", "png"), ("trajectory", "png")]:
+        assert sorted(p.name for p in (media / kind).iterdir()) == [
+            f"step_000000300.{suffix}",
+            f"step_000000400.{suffix}",
+        ]
+    assert (media / "learning_curve" / "step_000000400.png").is_file()  # evals at 200 and 400
+    assert [(step, key) for step, key, _ in recording_tracker.videos] == [
+        (300, "eval/video"),
+        (400, "eval/video"),
+    ]
+    assert {key for _, key in recording_tracker.images} == {
+        "eval/snapshots",
+        "eval/trajectory",
+        "eval/learning_curve",
+    }

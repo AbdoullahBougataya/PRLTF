@@ -3,8 +3,10 @@
 [![CI](https://github.com/AbdoullahBougataya/PRLTF/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdoullahBougataya/PRLTF/actions/workflows/ci.yml)
 
 Swap **algorithms** and **environments** from the command line, sweep seeds and envs, tune
-hyperparameters with Optuna, and track runs in MLflow or Weights & Biases. New algorithms plug in
-without touching framework code: off-the-shelf ones through Stable-Baselines3, or hand-written ones in plain PyTorch.
+hyperparameters with Optuna, and track runs in MLflow or Weights & Biases. Watch environments in
+the MuJoCo viewer, or record videos, snapshots and plots of episodes during training. New
+algorithms plug in without touching framework code: off-the-shelf ones through
+Stable-Baselines3, or hand-written ones in plain PyTorch.
 
 ```bash
 uv sync                                                        # install (CPU PyTorch)
@@ -12,10 +14,13 @@ uv run prltf-train agent=torch_sac env=point_reach total_timesteps=20000
 uv run prltf-train -m agent=sb3_ppo,sb3_sac env=hopper,walker2d seed=0,1,2
 uv run prltf-eval run_dir=runs/<date>/<time>_torch_sac_point_reach_s0 render=true
 uv run prltf-tune agent=sb3_sac env=hopper tune.n_trials=30
+uv run prltf-view env=hopper                                   # look at an env (random actions)
+uv run prltf-train agent=sb3_sac env=hopper media.every_steps=50000   # record videos + plots
 ```
 
 Stack: Gymnasium + MuJoCo envs, Stable-Baselines3 + PyTorch agents, Hydra configs validated by
-Pydantic, Optuna tuning, MLflow / W&B tracking. Python 3.12, managed with `uv`.
+Pydantic, Optuna tuning, MLflow / W&B tracking, Matplotlib and imageio for figures and videos.
+Python 3.12, managed with `uv`.
 
 **Documentation:** [docs/](docs/index.md) has tutorials, how-to guides, reference and explanation.
 
@@ -58,7 +63,8 @@ uv run prltf-eval run_dir=$(ls -dt runs/20*/* | head -1) render=true
 ```
 
 `$(ls -dt runs/20*/* | head -1)` picks your most recent run. Drop `render=true` to only print
-the scores.
+the scores, or replace it with `record=true` to save a video, snapshots and a trajectory plot
+instead (no display needed).
 
 **5. Try other combinations.** Any agent in `configs/agent/` works with any env in
 `configs/env/`, and `uv run prltf-train --help` lists them all:
@@ -122,13 +128,14 @@ Each agent validates its own `params` with a Pydantic model (`extra="forbid"`), 
 
 ```
 configs/
-  train.yaml  eval.yaml  tune.yaml
+  train.yaml  eval.yaml  tune.yaml  view.yaml
   agent/         random  sb3_ppo  sb3_sac  sb3_td3  torch_sac
   env/           inverted_pendulum  hopper  half_cheetah  walker2d  ant  humanoid  point_reach
   search_space/  sb3_ppo  sb3_sac  sb3_td3  torch_sac
 src/prltf/
-  cli.py              prltf-train / prltf-eval / prltf-tune (Hydra apps)
+  cli.py              prltf-train / prltf-eval / prltf-tune / prltf-view (Hydra apps)
   config.py           Pydantic schemas for all configs
+  media.py            episode recording (video, snapshots), trajectory / learning-curve figures
   agents/
     base.py           Agent interface
     registry.py       @register_agent, get_agent_class (name or "pkg.mod:Class")
@@ -153,6 +160,7 @@ Each run writes to `runs/<date>/<time>_<agent>_<env>_s<seed>/`:
 | `config.yaml` | the validated config. `prltf-eval` rebuilds the run from it |
 | `best/`, `final/` | saved models (best eval return, end of training) |
 | `checkpoints/step_*/` | periodic checkpoints, if `checkpoint.every_steps > 0` |
+| `media/eval/` | learning curve; videos, snapshots and trajectory plots if `media.every_steps > 0` |
 | `train.log`, `.hydra/` | log file and Hydra's raw/override configs |
 
 Multirun sweeps go to `runs/multirun/<timestamp>/<n>_<agent>_<env>_s<seed>/`, and tuning trials to
@@ -175,7 +183,7 @@ uv run prltf-train +env.kwargs.forward_reward_weight=2.0 env=half_cheetah   # `+
 ```
 
 Top-level keys: `seed`, `total_timesteps`, `device` (`auto` | `cpu` | `cuda`), `imports`, `eval`,
-`checkpoint`, `tracking`. See `configs/train.yaml` for comments on each.
+`checkpoint`, `media`, `tracking`. See `configs/train.yaml` for comments on each.
 
 ### Sweeps
 
@@ -190,7 +198,23 @@ uv run prltf-train -m agent=sb3_ppo,sb3_sac,torch_sac env=hopper,walker2d seed=0
 ```bash
 uv run prltf-eval run_dir=runs/... checkpoint=best n_episodes=20
 uv run prltf-eval run_dir=runs/... checkpoint=checkpoints/step_000100000 render=true
+uv run prltf-eval run_dir=runs/... record=true      # video + snapshots + plot in eval/<ts>/media/
 ```
+
+### Seeing and recording environments
+
+```bash
+uv run prltf-view env=hopper                        # MuJoCo viewer, random actions
+uv run prltf-view env=hopper record=true            # headless: runs/view/<ts>_hopper/media/
+uv run prltf-train agent=torch_sac env=point_reach media.every_steps=5000
+```
+
+With `media.every_steps` set, one evaluation episode is rendered every N steps and at the end,
+and saved under `media/eval/` as an MP4, a strip of snapshots and a plot of rewards, actions and
+observations. They're also logged to MLflow and W&B. Agents can log their own figures with
+`hooks.log_figure(key, fig, step)`. Headless machines render with `MUJOCO_GL=egl` or
+`MUJOCO_GL=osmesa`. Details:
+[docs/how-to/see-and-record.md](docs/how-to/see-and-record.md).
 
 ### Tuning (Optuna)
 
@@ -274,8 +298,9 @@ similar may be given as import strings (`torch.nn.Tanh`).
 
 ### Add a tracker
 
-Implement the four methods of `prltf.tracking.base.Tracker` (`log_params`, `log_metrics`,
-`log_artifact`, `close`), then add a config section and a branch in `prltf.tracking.build_tracker`.
+Implement the methods of `prltf.tracking.base.Tracker` (`log_params`, `log_metrics`, `log_image`,
+`log_video`, `log_artifact`, `close`), then add a config section and a branch in
+`prltf.tracking.build_tracker`.
 
 ---
 
@@ -317,7 +342,7 @@ Docker build with a short training smoke test on every push to `main` and every 
 
 ## Not included (yet)
 
-TensorBoard, evaluation video recording, a TorchRL adapter, multi-agent envs (PettingZoo),
+TensorBoard, a TorchRL adapter, multi-agent envs (PettingZoo),
 parallel Hydra launchers (e.g. `hydra-joblib-launcher`) and replay-buffer checkpointing. Each fits
 behind the existing interfaces without changing them.
 

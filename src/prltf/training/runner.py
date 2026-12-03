@@ -51,9 +51,10 @@ def run_training(
 ) -> TrainResult:
     """Train ``cfg.agent`` on ``cfg.env`` and save ``best/`` and ``final/`` models in ``run_dir``.
 
-    Run directory layout: ``config.yaml`` (validated config), ``best/``, ``final/`` and, if
-    enabled, ``checkpoints/step_*/``. Exceptions propagate, and the trackers are then closed
-    with a failed status.
+    Run directory layout: ``config.yaml`` (validated config), ``best/``, ``final/``,
+    ``media/`` (learning curve, and recordings if enabled) and, if enabled,
+    ``checkpoints/step_*/``. Exceptions propagate, and the trackers are then closed with a
+    failed status.
     """
     run_dir.mkdir(parents=True, exist_ok=True)
     config_path = run_dir / "config.yaml"
@@ -77,7 +78,8 @@ def run_training(
         agent = get_agent_class(cfg.agent.name)(
             env_factory, cfg.agent.params, seed=cfg.seed, device=device
         )
-        eval_env = env_factory.make()
+        # Recordings render the evaluation episodes, so only then does the eval env need frames.
+        eval_env = env_factory.make(render_mode="rgb_array" if cfg.media.every_steps else None)
         hooks = TrainingHooks(
             agent=agent,
             eval_env=eval_env,
@@ -87,6 +89,7 @@ def run_training(
             run_dir=run_dir,
             tracker=tracker,
             eval_listeners=eval_listeners,
+            media_config=cfg.media,
         )
         log.info(
             "Training %s on %s for %d steps (device=%s)",
@@ -101,6 +104,8 @@ def run_training(
         wall_time_s = time.perf_counter() - start
         agent.save(run_dir / "final")
         final_eval = hooks.final_evaluation()
+        hooks.final_recording()
+        hooks.log_learning_curve()
         assert hooks.best is not None  # final_evaluation always sets it
         best_step, best_eval = hooks.best
 

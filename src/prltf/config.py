@@ -63,6 +63,29 @@ class CheckpointConfig(_Strict):
     every_steps: int = Field(default=0, ge=0)
 
 
+class RecordConfig(_Strict):
+    """What recording one rendered episode produces.
+
+    Frame size and camera are env options: MuJoCo envs take ``width``, ``height`` and
+    ``camera_name`` (or ``camera_id``) under ``env.kwargs``.
+    """
+
+    video: bool = True
+    snapshots: int = Field(default=5, ge=0)  # evenly spaced frames in one strip; 0 = none
+    trajectory: bool = True  # plot of rewards, actions and observations over the episode
+    fps: int | None = Field(default=None, gt=0)  # None = the env's render_fps
+
+
+class MediaConfig(RecordConfig):
+    """Recording during training. ``every_steps=0`` turns it off.
+
+    Otherwise one deterministic episode on the evaluation env is rendered and recorded every
+    ``every_steps`` steps and once more at the end of training.
+    """
+
+    every_steps: int = Field(default=0, ge=0)
+
+
 class MLflowConfig(_Strict):
     """MLflow tracking. ``tracking_uri=None`` uses MLflow's default (``sqlite:///mlflow.db``)."""
 
@@ -101,6 +124,7 @@ class RunConfig(_Strict):
     env: EnvConfig
     eval: EvalConfig = Field(default_factory=EvalConfig)
     checkpoint: CheckpointConfig = Field(default_factory=CheckpointConfig)
+    media: MediaConfig = Field(default_factory=MediaConfig)
     tracking: TrackingConfig = Field(default_factory=TrackingConfig)
 
 
@@ -112,8 +136,21 @@ class EvalJobConfig(_Strict):
     n_episodes: int = Field(default=10, ge=1)
     deterministic: bool = True
     render: bool = False
+    record: bool = False
+    media: RecordConfig = Field(default_factory=RecordConfig)
     seed: int | None = None
     device: str | None = None
+
+
+class ViewConfig(_Strict):
+    """Config for ``prltf-view``: run an env with random actions, in a viewer or recorded."""
+
+    env: EnvConfig
+    imports: list[str] = Field(default_factory=list)
+    seed: int = 0
+    n_episodes: int = Field(default=1, ge=1)
+    record: bool = False
+    media: RecordConfig = Field(default_factory=RecordConfig)
 
 
 # --- Hyperparameter tuning -------------------------------------------------------------------

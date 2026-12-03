@@ -56,3 +56,7 @@ Set `enabled: true` under `tracking.mlflow` or `tracking.wandb` in `configs/trai
 The flattened config, every metric the agent reports (`eval/*`, `rollout/*`, `train/*`, `time/*`),
 and `config.yaml`, `best/` and `final/` as artifacts. Set `tracking.log_model=false` to skip the
 model uploads. The full list is in [Run outputs › Metrics](../reference/run-outputs.md#metrics).
+
+Images and videos are logged too: the learning curve, any figure an agent logs with
+`hooks.log_figure`, and the recorded episodes when `media.every_steps` is set. See
+[See environments and record episodes](see-and-record.md#see-recordings-in-mlflow-or-wb).

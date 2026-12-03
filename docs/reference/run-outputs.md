@@ -7,7 +7,8 @@
 | `prltf-train` | `runs/<YYYY-MM-DD>/<HH-MM-SS>_<agent>_<env>_s<seed>/` |
 | `prltf-train -m` | `runs/multirun/<YYYY-MM-DD_HH-MM-SS>/<n>_<agent>_<env>_s<seed>/` (plus `multirun.yaml`) |
 | `prltf-tune` | `runs/tune/<YYYY-MM-DD_HH-MM-SS>_<agent>_<env>/trial_NNN/` (plus `tune.log`) |
-| `prltf-eval` | `<run_dir>/eval/<YYYY-MM-DD_HH-MM-SS>/eval.log` |
+| `prltf-eval` | `<run_dir>/eval/<YYYY-MM-DD_HH-MM-SS>/eval.log` (plus `media/` with `record=true`) |
+| `prltf-view` | `runs/view/<YYYY-MM-DD_HH-MM-SS>_<env>/` (`view.log`, plus `media/` with `record=true`) |
 
 `<agent>` and `<env>` are the config file names chosen (e.g. `sb3_ppo`, `hopper`). Paths are
 relative to the directory you run the command from.
@@ -20,6 +21,7 @@ relative to the directory you run the command from.
 | `best/` | hooks | The model with the highest mean eval return so far. |
 | `final/` | runner | The model at the end of training. |
 | `checkpoints/step_NNNNNNNNN/` | hooks | Periodic models, if `checkpoint.every_steps > 0`. |
+| `media/` | hooks | Images and videos; see [Media files](#media-files). |
 | `train.log` | Hydra | Log output of the run. |
 | `.hydra/` | Hydra | `config.yaml` (raw composed config), `hydra.yaml`, `overrides.yaml`. |
 | `wandb/` | W&B | Local W&B files, if W&B tracking is enabled. |
@@ -35,6 +37,26 @@ Model directory contents depend on the agent:
 
 MLflow (when enabled with the default URI) writes `mlflow.db` and `mlruns/` in the working
 directory. Optuna writes `runs/optuna.db`. All of these are listed in `.gitignore`.
+
+## Media files
+
+Media files are named `media/<key>/step_NNNNNNNNN.<ext>`, where the step is the env step at
+which they were made. The same keys are used in MLflow and W&B.
+
+| Key | Format | When |
+|---|---|---|
+| `eval/learning_curve` | PNG | Once, at the end, if the run evaluated at least twice. |
+| `eval/video` | MP4 | Every `media.every_steps` and at the end, if `media.every_steps > 0` and `media.video`. |
+| `eval/snapshots` | PNG | Same, if `media.snapshots > 0`. |
+| `eval/trajectory` | PNG | Same, if `media.trajectory`. |
+| any | PNG | When an agent calls `hooks.log_figure(key, fig, step)` or `hooks.log_image(key, image, step)`. |
+
+In MLflow, images are logged with `mlflow.log_image` (artifacts under `images/`, with `/` in the
+key written as `~`) and videos as artifacts under `media/<key>/`. In W&B, both are logged under
+their key with `global_step`.
+
+`prltf-eval record=true` and `prltf-view record=true` write `video.mp4`, `snapshots.png` and
+`trajectory.png` directly into their output's `media/` folder, without steps.
 
 ## Metrics
 

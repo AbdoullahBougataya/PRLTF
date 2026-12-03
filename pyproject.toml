@@ -18,12 +18,16 @@ dependencies = [
     "optuna>=4.5",
     "mlflow>=3.5",
     "wandb>=0.22",
+    "imageio>=2.34",
+    "imageio-ffmpeg>=0.5",
+    "matplotlib>=3.8",
 ]
 
 [project.scripts]
 prltf-train = "prltf.cli:train"
 prltf-eval = "prltf.cli:evaluate"
 prltf-tune = "prltf.cli:tune"
+prltf-view = "prltf.cli:view"
 
 [dependency-groups]
 dev = [
